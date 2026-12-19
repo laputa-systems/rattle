@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Text.Str use IsAscii
+from Rattle.stuff_cargo_shard.crate.needs use shard_for_name-returns-then-not-is_ascii-goal
+from Rattle.stuff_cargo_shard.specs use ascii, path, shard
+from std.Bool use false≢true
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- The spec's ascii agrees with the library's IsAscii, which str::is_ascii ensures.
+pub ascii_sound : (xs : List ℕ) → ascii xs ≡ true → IsAscii xs
+ascii_sound [] _ i _ lt _ = absurd (omega only lt)
+ascii_sound (b ∷ rest) h zero byte _ e = grind (h, e)
+ascii_sound (b ∷ rest) h (suc i) byte lt e = ascii_sound rest (grind h) i byte (omega only lt) e
+
+pub ascii_complete : (xs : List ℕ) → IsAscii xs → ascii xs ≡ true
+ascii_complete [] _ = refl
+ascii_complete (b ∷ rest) h =
+    let first : b < 128 = h zero b omega refl in
+    let later : ascii rest ≡ true = ascii_complete rest (λ i byte lt e. h (suc i) byte (omega only lt) e) in
+    grind (first, later)
+
+pub not_ascii : (xs : List ℕ) (r : Bool) → (r ≡ true ↔ IsAscii xs) → r ≡ false → ascii xs ≡ false
+not_ascii xs r iff off = go (ascii xs) refl
+  where
+    go : (b : Bool) → ascii xs ≡ b → ascii xs ≡ false
+    go true e = absurd (false≢true (sym off ∙ iff.1 (ascii_sound xs e)))
+    go false e = e
+
+-- A name of four bytes or more: its first two, its next two, then the whole name.
+pub path_long : (n : List ℕ) → 4 ≤ length n → path n ≡ take 2 n ++ [ 47 ] ++ drop 2 (take 4 n) ++ [ 47 ] ++ n
+path_long [] h = absurd (omega only h)
+path_long (_ ∷ []) h = absurd (omega only h)
+path_long (_ ∷ _ ∷ []) h = absurd (omega only h)
+path_long (_ ∷ _ ∷ _ ∷ []) h = absurd (omega only h)
+path_long (a ∷ b ∷ c ∷ d ∷ rest) _ = grind (append_assoc)
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc, ascii_complete, path_long)
+
+pub shard_for_name-returns-then-not-is_ascii {𝓁} : shard_for_name-returns-then-not-is_ascii-goal {𝓁}
+shard_for_name-returns-then-not-is_ascii known =
+    grind_qf (not_ascii known.args.name_lower.now known.is_ascii.result known.is_ascii.ensures.value known.if-not-is_ascii.is)

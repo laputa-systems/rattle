@@ -1,0 +1,43 @@
+// Differential harness: reads one hex-encoded case per line and writes what the proved port returns,
+// in the oracle's format. It is a Rust-dialect program, so it is proved safe but has no functional contract.
+
+#![dialect(Rust)]
+
+use std::io::BufRead;
+
+fn nibble(c: u8) -> u8 {
+    if c >= b'a' { c - b'a' + 10 } else { c - b'0' }
+}
+
+fn unhex(line: &str) -> Vec<u8> {
+    let bytes = line.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        out.push(nibble(bytes[i]) * 16 + nibble(bytes[i + 1]));
+        i += 2;
+    }
+    out
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let digits = b"0123456789abcdef";
+    let mut out = String::new();
+    for &b in bytes {
+        out.push(digits[(b / 16) as usize] as char);
+        out.push(digits[(b % 16) as usize] as char);
+    }
+    out
+}
+
+fn main() {
+    let stdin = std::io::stdin();
+    for line in stdin.lines() {
+        let line = line.unwrap();
+        let input = String::from_utf8(unhex(&line)).unwrap();
+        match stuff_cargo_shard::shard_for_name(&input) {
+            Some(path) => println!("S {}", hex(path.as_bytes())),
+            None => println!("N"),
+        }
+    }
+}

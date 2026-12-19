@@ -1,0 +1,25 @@
+// Port of stuff/crates/stuff-cargo-shard/src/lib.rs to Rattle, proved against specs/Lib.antt.
+
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn shard_for_name(name_lower: &str) -> Option<String>
+    ensures { result ≡ specs.shard name_lower.now }
+{
+    if !name_lower.is_ascii() {
+        return None;
+    }
+    if name_lower.is_empty() {
+        return Some("1".to_string());
+    }
+    if name_lower.len() == 1 {
+        return Some(format!("1/{}", name_lower));
+    }
+    if name_lower.len() == 2 {
+        return Some(format!("2/{}", name_lower));
+    }
+    if name_lower.len() == 3 {
+        return Some(format!("3/{}/{}", &name_lower[0..1], name_lower));
+    }
+    Some(format!("{}/{}/{}", &name_lower[0..2], &name_lower[2..4], name_lower))
+}

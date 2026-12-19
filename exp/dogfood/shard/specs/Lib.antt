@@ -1,0 +1,31 @@
+-- The functional specification of stuff-cargo-shard: the path of a crate's file in Cargo's sparse index.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- Every byte is below 0x80, as str::is_ascii.
+abbrev pub ascii : List ℕ → Bool
+ascii [] = true
+ascii (byte ∷ rest) = ltb byte 128 && ascii rest
+
+-- The shard path of an ASCII name, as crates.io lays out its index. 47 is '/', 49 '1', 50 '2', 51 '3'.
+abbrev pub path : List ℕ → List ℕ
+path [] = [ 49 ]
+path (a ∷ []) = [ 49, 47, a ]
+path (a ∷ b ∷ []) = [ 50, 47, a, b ]
+path (a ∷ b ∷ c ∷ []) = [ 51, 47, a, 47, a, b, c ]
+path (a ∷ b ∷ c ∷ d ∷ rest) = [ a, b, 47, c, d, 47, a, b, c, d ] ++ rest
+
+-- None for a name that is not ASCII, instead of slicing inside a character.
+abbrev pub shard : List ℕ → Option (List ℕ)
+shard name = cond (ascii name) (Some (path name)) None
