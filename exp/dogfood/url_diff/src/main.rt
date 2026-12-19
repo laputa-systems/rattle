@@ -1,0 +1,95 @@
+// Differential harness: reads one case per line (`P HEX` or `J HEX HEX`) and writes what the proved port returns,
+// in the oracle's format. It is a Rust-dialect program, so it is proved safe but has no functional contract.
+
+#![dialect(Rust)]
+
+use std::io::BufRead;
+use stuff_url::{Url, UrlError};
+
+fn nibble(c: u8) -> u8 {
+    if c >= b'a' { c - b'a' + 10 } else { c - b'0' }
+}
+
+fn unhex(line: &str) -> Vec<u8> {
+    let bytes = line.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        out.push(nibble(bytes[i]) * 16 + nibble(bytes[i + 1]));
+        i += 2;
+    }
+    out
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let digits = b"0123456789abcdef";
+    let mut out = String::new();
+    for &b in bytes {
+        out.push(digits[(b / 16) as usize] as char);
+        out.push(digits[(b % 16) as usize] as char);
+    }
+    out
+}
+
+fn text(word: &str) -> String {
+    String::from_utf8(unhex(word)).unwrap()
+}
+
+fn opt(value: Option<&str>) -> String {
+    match value {
+        Some(text) => format!("s{}", hex(text.as_bytes())),
+        None => "n".to_string(),
+    }
+}
+
+fn describe(result: Result<Url, UrlError>) -> String {
+    match result {
+        Err(error) => format!("E {:?} {}", error, hex(error.to_string().as_bytes())),
+        Ok(url) => {
+            let port = match url.port() {
+                Some(port) => format!("s{port}"),
+                None => "n".to_string(),
+            };
+            let mut fields = vec![
+                hex(url.as_str().as_bytes()),
+                hex(url.to_string().as_bytes()),
+                hex(url.scheme().as_bytes()),
+                hex(url.username().as_bytes()),
+                opt(url.password()),
+                opt(url.host_str()),
+                port,
+                hex(url.path().as_bytes()),
+                opt(url.query()),
+                opt(url.fragment()),
+                hex(url.origin_ascii().as_bytes()),
+            ];
+            let mut cleared = url.clone();
+            cleared.clear_credentials();
+            fields.push(hex(cleared.as_str().as_bytes()));
+            cleared.clear_query();
+            fields.push(hex(cleared.as_str().as_bytes()));
+            cleared.clear_fragment();
+            fields.push(hex(cleared.as_str().as_bytes()));
+            format!("O {}", fields.join(" "))
+        }
+    }
+}
+
+fn run(case: &str) -> String {
+    let words: Vec<&str> = case.split(' ').collect();
+    if words[0] == "P" {
+        describe(text(words[1]).parse::<Url>())
+    } else {
+        match Url::parse(&text(words[1])) {
+            Ok(base) => describe(base.join(&text(words[2]))),
+            Err(_) => "B".to_string(),
+        }
+    }
+}
+
+fn main() {
+    let stdin = std::io::stdin();
+    for line in stdin.lines() {
+        println!("{}", run(&line.unwrap()));
+    }
+}
