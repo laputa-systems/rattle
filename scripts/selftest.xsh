@@ -42,6 +42,7 @@ assert drift.is_empty() ?? false
 
 let libraries = logic.read_libraries(root, "linux_logic", "call-table/src")?
 assert libraries.len() > 30
+assert libraries[libraries.len() - 1].name == "RattleLinuxHost" and libraries[libraries.len() - 1].folder == "rattle/logic/linux/host/src"
 assert libraries[0].name == "std" and libraries[0].folder == "antt/lib/src"
 for library in libraries {
   if library.folder != "call-table/src" {

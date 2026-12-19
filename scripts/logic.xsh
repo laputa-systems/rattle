@@ -40,6 +40,9 @@ export pure blocks(text: Str) -> List[Block] {
       base = quoted(line)[0].replace(":", with: "")
     } else if line.trim() == "libraries = {" {
       listing = true
+    } else if line.trim().starts_with("libraries = {\"") {
+      let words = quoted(line)
+      libraries += [Entry(label: words[0], name: words[1])] when words.len() == 2
     } else if line == ")" {
       found += [Block(name:, base:, libraries:)]
       open = false
