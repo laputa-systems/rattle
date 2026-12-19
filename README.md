@@ -1,5 +1,8 @@
 # Rattle
 
+> [!NOTE]
+> This is laputa-systems/rattle, a fork of anthropics/rattle that keeps upstream's trees unchanged and publishes a prebuilt x86-64 Linux toolchain in [its releases](https://github.com/laputa-systems/rattle/releases), so that a first build does not take hours. See the [fork charter](docs/charter.md) and the [release procedure](docs/release.md). What follows is upstream's README.
+
 Research preview. Not maintained and not accepting contributions.
 
 > [!WARNING]
