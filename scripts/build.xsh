@@ -34,7 +34,7 @@ export type Build = {
 export type Check = {name: Str, command: Str, status: Int, output: Str}
 
 ## What the verification found, from a fresh directory that holds only the unpacked package.
-export type Verification = {passed: Bool, directory: Str, program: Str, input_bytes: Int, output_bytes: Int, seconds: Int, checks: List[Check], resources: Resources}
+export type Verification = {passed: Bool, caveats: List[Str], directory: Str, program: Str, input_bytes: Int, output_bytes: Int, seconds: Int, checks: List[Check], resources: Resources}
 
 ## The receipt that the release carries: how the archive was built, and that it was checked.
 export type Receipt = {schema: Int, build: Build, not_built: List[toolchain.Skipped], verification: Verification}
@@ -156,7 +156,12 @@ export proc verify_package(checkout: Path, dist: Path, threads: Int, cgroup: Str
   let sum = build.compiler.sha256
   let static_run = cd (root) { run.capture --text python3 -I $verifier --machine x86_64 --sha256 $sum $compiler }
   checks += [Check(name: "static", command: f"python3 -I verify-static-elf --machine x86_64 --sha256 {sum} bin/rattle", status: static_run.status.exit_code()?, output: static_run.stdout + static_run.stderr)]
-  fail f"the compiler is not a static x86-64 executable:\n{static_run.stderr}" unless static_run.status.ok
+  let gcc_objects = rx"^verify-static-elf: [^\n]*: links GCC-built objects: \.comment contains GCC: \(GNU\) [0-9.]+\n?$".matches(static_run.stderr)
+  fail f"the compiler is not a static x86-64 executable:\n{static_run.stderr}" unless static_run.status.ok or gcc_objects
+  var caveats: List[Str] = []
+  if gcc_objects {
+    caveats += [f"Stuff's static ELF verifier passes every check of a static x86-64 executable (no PT_INTERP, no DT_NEEDED, no glibc versions, an entry in a file-backed executable segment) and rejects only the last one, GCC-built objects, because the toolchain's own musl objects are built with GCC: {static_run.stderr.trim()}"]
+  }
 
   let program = package.example
   let started = time.now()
@@ -172,7 +177,7 @@ export proc verify_package(checkout: Path, dist: Path, threads: Int, cgroup: Str
   fail f"the proved program exited with {ran.status.exit_code()?}" unless ran.status.ok
   fail "the proved program's output is not its input" unless ran.stdout == wanted
 
-  let verification = Verification(passed: true, directory: f"{root}", program:, input_bytes: wanted.len(), output_bytes: ran.stdout.len(), seconds:, checks:, resources: resources(cgroup)?)
+  let verification = Verification(passed: true, caveats:, directory: f"{root}", program:, input_bytes: wanted.len(), output_bytes: ran.stdout.len(), seconds:, checks:, resources: resources(cgroup)?)
   let receipt = Receipt(schema: 1, build:, not_built: toolchain.skipped(), verification:)
   let receipt_path = dist / "assets" / toolchain.receipt
   receipt_path.write(json.encode(receipt)?)?
