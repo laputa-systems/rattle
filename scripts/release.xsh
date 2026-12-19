@@ -21,8 +21,8 @@ if ! args.is_empty() {
 }
 
 let dist_name = option(words, "--dist", "dist")
-let dist = fp"{dist_name}"
-let checkout = p"."
+let dist = path.absolute(fp"{dist_name}")?
+let checkout = path.absolute(p".")?
 let cgroup = option(words, "--cgroup", "")
 
 match command {
@@ -33,7 +33,7 @@ match command {
       exit 2
     }
 
-    build.package_toolchain(checkout, dist, fp"{log}", cgroup)?
+    build.package_toolchain(checkout, dist, path.absolute(fp"{log}")?, cgroup)?
     print f"packaged into {dist}"
   }
   "verify" => {
