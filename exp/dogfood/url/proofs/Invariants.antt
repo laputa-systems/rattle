@@ -1,7 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.stuff_url.crate.given use format_ipv6-given
+from Rattle.stuff_url.crate.given use encode-given, format_ipv6-given, in_set-given
+from Rattle.stuff_url.specs use encode as encoded, has
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -21,4 +22,14 @@ format_ipv6 = record {
   loop-index = λ now. (now.index ≤ 8) × ((p : _) → now.best ≡ Some p → p.0 + p.1 ≤ now.index);
   loop-index-then-segments-eq0 = λ now.
       (now.start ≤ now.index) × (now.index ≤ 8) × ((p : _) → now.best ≡ Some p → p.0 + p.1 ≤ now.start);
+}
+
+abbrev pub encode {𝓁} : encode-given {𝓁, _}
+encode = record {
+  loop-byte = λ now. now.out ++ encoded now.set.now now.byte-iterator ≡ encoded now.set.now now.input.now;
+}
+
+abbrev pub in_set {𝓁} : in_set-given {𝓁, _}
+in_set = record {
+  loop-x = λ now. has now.byte now.set.now ≡ has now.byte now.x-iterator;
 }

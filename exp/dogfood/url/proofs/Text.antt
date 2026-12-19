@@ -1,0 +1,59 @@
+-- Lemmas that tie the library's specs of str methods to the twin's Bool definitions.
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.core.specs.Text.Char use to_ascii_lowercase
+from Rattle.core.specs.Text.Str use SameButCase, in_lowercase
+from Rattle.core.specs.Traits.Cmp use text_eq
+from std.Bool use false≢true
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub bool_eq_of_iff : {P : Type 0} → (r b : Bool) → (r ≡ true ↔ P) → (b ≡ true ↔ P) → r ≡ b
+bool_eq_of_iff true true _ _ = refl
+bool_eq_of_iff true false p q = absurd (false≢true (q.1 (p.0 refl)))
+bool_eq_of_iff false true p q = absurd (false≢true (p.1 (q.0 refl)))
+bool_eq_of_iff false false _ _ = refl
+
+pub same_case_lower : (a b : List ℕ) → SameButCase a b → in_lowercase a ≡ in_lowercase b
+same_case_lower [] [] _ = refl
+same_case_lower [] (_ ∷ _) h = absurd (grind (h.0))
+same_case_lower (_ ∷ _) [] h = absurd (grind (h.0))
+same_case_lower (x ∷ a) (y ∷ b) h =
+    let head : to_ascii_lowercase x ≡ to_ascii_lowercase y = h.1 zero x y (grind) refl refl in
+    let tail : in_lowercase a ≡ in_lowercase b =
+        same_case_lower a b (grind (h.0), λ i x2 y2 lt ex ey. h.1 (suc i) x2 y2 (grind (lt)) ex ey) in
+    grind (head, tail)
+
+lower_at : (a b : List ℕ) → in_lowercase a ≡ in_lowercase b
+    → (i x y : ℕ) → get_elem? a i ≡ Some x → get_elem? b i ≡ Some y → to_ascii_lowercase x ≡ to_ascii_lowercase y
+lower_at [] _ _ _ _ _ ex _ = absurd (cc only ex)
+lower_at (_ ∷ _) [] e _ _ _ _ _ = absurd (cc only e)
+lower_at (x ∷ a) (y ∷ b) e zero x2 y2 ex ey = grind (e, ex, ey)
+lower_at (x ∷ a) (y ∷ b) e (suc i) x2 y2 ex ey = lower_at a b (grind (e)) i x2 y2 ex ey
+
+lower_lengths : (a b : List ℕ) → in_lowercase a ≡ in_lowercase b → length a ≡ length b
+lower_lengths [] [] _ = refl
+lower_lengths [] (_ ∷ _) e = absurd (cc only e)
+lower_lengths (_ ∷ _) [] e = absurd (cc only e)
+lower_lengths (x ∷ a) (y ∷ b) e = grind (lower_lengths a b (grind (e)))
+
+pub lower_same_case : (a b : List ℕ) → in_lowercase a ≡ in_lowercase b → SameButCase a b
+lower_same_case a b e = (lower_lengths a b e, λ i x y _ ex ey. lower_at a b e i x y ex ey)
+
+-- What eq_ignore_ascii_case's contract says, as the twin writes it.
+pub eq_ignore_bool : (s t : List ℕ) (r : Bool) → (r ≡ true ↔ SameButCase s t)
+    → r ≡ text_eq (in_lowercase s) (in_lowercase t)
+eq_ignore_bool s t r iff =
+    bool_eq_of_iff r (text_eq (in_lowercase s) (in_lowercase t)) iff
+      ( λ yes_. lower_same_case s t ((text_eq-eq (in_lowercase s) (in_lowercase t)).0 yes_)
+      , λ same. (text_eq-eq (in_lowercase s) (in_lowercase t)).1 (same_case_lower s t same) )

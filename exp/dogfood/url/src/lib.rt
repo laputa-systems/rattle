@@ -3,7 +3,6 @@
 use std::fmt;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::str::FromStr;
-use std::marker::Unconditional;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UrlError {
@@ -39,11 +38,15 @@ pub struct Url {
     serialization: String,
 }
 
-fn is_special(scheme: &str) -> bool {
+fn is_special(scheme: &str) -> bool
+    ensures { result ≡ specs.is_special scheme.now }
+{
     matches!(scheme, "http" | "https" | "ws" | "wss" | "ftp" | "file")
 }
 
-fn default_port(scheme: &str) -> Option<u16> {
+fn default_port(scheme: &str) -> Option<u16>
+    ensures { result ≡ specs.default_port scheme.now }
+{
     match scheme {
         "http" | "ws" => Some(80),
         "https" | "wss" => Some(443),
@@ -68,39 +71,101 @@ fn split_scheme(input: &str) -> Option<(&str, &str)> {
     valid.then_some((scheme, rest))
 }
 
-fn encode(input: &str, escape: impl Fn(u8) -> bool + Drop + Unconditional) -> String {
+/// An uppercase hex digit.
+#[total]
+fn hex_digit(digit: u8) -> u8
+    requires { digit < 16 }
+    ensures { result ≡ specs.hex_upper digit }
+    ensures small { result < 128 }
+{
+    if digit < 10 { b'0' + digit } else { b'A' - 10 + digit }
+}
+
+/// The original takes the set as a closure; a slice of the bytes to escape has a contract that is easy to state.
+/// `set.contains(&byte)`, whose library contract is a relation over any PartialEq.
+#[total]
+fn in_set(set: &[u8], byte: u8) -> bool
+    ensures { result ≡ specs.has byte set.now }
+{
+    for &x in set {
+        if x == byte {
+            return true;
+        }
+    }
+    false
+}
+
+/// Pushes one ASCII byte.
+#[total]
+fn push_ascii(out: &mut String, byte: u8)
+    requires { byte < 128 }
+    ensures { out.new ≡ out.old ++ [ byte ] }
+{
+    out.push(byte as char);
+}
+
+/// Pushes `%XX`.
+#[total]
+fn push_escaped(out: &mut String, byte: u8)
+    ensures { out.new ≡ out.old ++ [ 37, specs.hex_upper (byte / 16), specs.hex_upper (byte % 16) ] }
+{
+    push_ascii(out, b'%');
+    push_ascii(out, hex_digit(byte / 16));
+    push_ascii(out, hex_digit(byte % 16));
+}
+
+#[total]
+fn encode(input: &str, set: &[u8]) -> String
+    ensures { result ≡ specs.encode set.now input.now }
+{
     let mut out = String::with_capacity(input.len());
     for &byte in input.as_bytes() {
-        if byte <= 0x20 || byte >= 0x7f || escape(byte) {
-            out.push_str(&format!("%{byte:02X}"));
+        if byte <= 0x20 || byte >= 0x7f || in_set(set, byte) {
+            push_escaped(&mut out, byte);
         } else {
-            out.push(byte as char);
+            push_ascii(&mut out, byte);
         }
     }
     out
 }
 
-fn encode_userinfo(input: &str) -> String {
-    encode(input, |b| b"\"#<>?`{}/:;=@[\\]^|".contains(&b))
+#[total]
+fn encode_userinfo(input: &str) -> String
+    ensures { result ≡ specs.encode specs.userinfo_set input.now }
+{
+    encode(input, b"\"#<>?`{}/:;=@[\\]^|")
 }
 
-fn encode_path(input: &str) -> String {
-    encode(input, |b| b"\"#<>?`{}".contains(&b))
+#[total]
+fn encode_path(input: &str) -> String
+    ensures { result ≡ specs.encode specs.path_set input.now }
+{
+    encode(input, b"\"#<>?`{}")
 }
 
-fn encode_query(input: &str, special: bool) -> String {
-    encode(input, |b| b"\"#<>".contains(&b) || (special && b == b'\''))
+#[total]
+fn encode_query(input: &str, special: bool) -> String
+    ensures { result ≡ specs.encode (specs.query_set special) input.now }
+{
+    if special { encode(input, b"\"#<>'") } else { encode(input, b"\"#<>") }
 }
 
-fn encode_fragment(input: &str) -> String {
-    encode(input, |b| b"\"<>`".contains(&b))
+#[total]
+fn encode_fragment(input: &str) -> String
+    ensures { result ≡ specs.encode specs.fragment_set input.now }
+{
+    encode(input, b"\"<>`")
 }
 
-fn is_single_dot(segment: &str) -> bool {
+fn is_single_dot(segment: &str) -> bool
+    ensures { result ≡ specs.is_single_dot segment.now }
+{
     segment == "." || segment.eq_ignore_ascii_case("%2e")
 }
 
-fn is_double_dot(segment: &str) -> bool {
+fn is_double_dot(segment: &str) -> bool
+    ensures { result ≡ specs.is_double_dot segment.now }
+{
     matches!(segment.to_ascii_lowercase().as_str(), ".." | ".%2e" | "%2e." | "%2e%2e")
 }
 

@@ -1,4 +1,5 @@
--- The functional specification of stuff-url.
+-- The functional specification of stuff-url: a twin, in AnTT, of the original Rust source. Each definition follows the
+-- function of the same name. Where the original calls the standard library, the twin uses the library's own spec.
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -12,3 +13,50 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.core.specs.Text.Str use in_lowercase
+from text.TextBytes use bytes
+
+abbrev pub is_special : List ℕ → Bool
+is_special s =
+    text_eq s (bytes "http") || text_eq s (bytes "https") || text_eq s (bytes "ws") || text_eq s (bytes "wss")
+    || text_eq s (bytes "ftp") || text_eq s (bytes "file")
+
+abbrev pub default_port : List ℕ → Option ℕ
+default_port s =
+    cond (text_eq s (bytes "http") || text_eq s (bytes "ws")) (Some 80)
+      (cond (text_eq s (bytes "https") || text_eq s (bytes "wss")) (Some 443)
+        (cond (text_eq s (bytes "ftp")) (Some 21) None))
+
+abbrev pub is_single_dot : List ℕ → Bool
+is_single_dot s = text_eq s (bytes ".") || text_eq (in_lowercase s) (bytes "%2e")
+
+abbrev pub is_double_dot : List ℕ → Bool
+is_double_dot s =
+    let l = in_lowercase s in
+    text_eq l (bytes "..") || text_eq l (bytes ".%2e") || text_eq l (bytes "%2e.") || text_eq l (bytes "%2e%2e")
+
+-- Percent-encoding. 37 is '%'. A byte is escaped if it is a control, a space, not ASCII, or in the set.
+abbrev pub hex_upper : ℕ → ℕ
+hex_upper d = cond (ltb d 10) (48 + d) (55 + d)
+
+abbrev pub has : ℕ → List ℕ → Bool
+has _ [] = false
+has b (x ∷ rest) = eqb x b || has b rest
+
+abbrev pub encode : List ℕ → List ℕ → List ℕ
+encode _ [] = []
+encode set (b ∷ rest) =
+    cond (leb b 32 || leb 127 b || has b set) [ 37, hex_upper (b / 16), hex_upper (b % 16) ] [ b ] ++ encode set rest
+
+abbrev pub userinfo_set : List ℕ
+userinfo_set = bytes "\"#<>?`{}/:;=@[\\]^|"
+
+abbrev pub path_set : List ℕ
+path_set = bytes "\"#<>?`{}"
+
+abbrev pub query_set : Bool → List ℕ
+query_set special = cond special (bytes "\"#<>'") (bytes "\"#<>")
+
+abbrev pub fragment_set : List ℕ
+fragment_set = bytes "\"<>`"

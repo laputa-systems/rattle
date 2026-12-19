@@ -1,7 +1,13 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Text
+from text.TextBytes use bytes
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii
+from Rattle.core.specs.Text.Utf8 use encode
 from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.stuff_url.crate.proofs.Text use eq_ignore_bool
+from Rattle.stuff_url.crate.needs use is_single_dot-returns-goal
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -16,4 +22,19 @@ from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
 
-pub ruleset default_tactic = (auto, append-nil, append_assoc)
+-- A byte below 0x80 is its own UTF-8.
+pub encode_small : (c : ℕ) → c < 128 → encode c ≡ [ c ]
+encode_small c h = encode_ascii h
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc, eq_ignore_bool, encode_small)
+
+pub is_single_dot-returns {𝓁} : is_single_dot-returns-goal {𝓁}
+is_single_dot-returns known =
+    elim known.after-if-eq.branch [
+      | inl way ↦
+          elim way.after-if-eq-2.branch [
+            | inl w ↦ grind_qf
+            | inr w ↦ grind_qf (eq_ignore_bool known.args.segment.now (bytes "%2e") w.eq_ignore_ascii_case.result w.eq_ignore_ascii_case.ensures.value)
+          ]
+      | inr way ↦ grind_qf (eq_ignore_bool known.args.segment.now (bytes "%2e") way.eq_ignore_ascii_case.result way.eq_ignore_ascii_case.ensures.value)
+    ]
