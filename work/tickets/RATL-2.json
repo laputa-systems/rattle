@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/rattle",
+    "id": "RATL-2"
+  },
+  "title": "A toolchain release takes about eight hours and cannot finish in one build slot",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The prerelease bootstrap took 6h16m for stages 0–1 and 1h45m for stages 2–5 on an 8-CPU, 16 GiB slot, so it had to be split across two runs to stay under the 10-hour cpu-slot limit. It also needed GNU coreutils, findutils, grep, sed and gawk ahead of BusyBox on PATH, and stage 2 once failed with `wait: pid N is not a child of this shell` (unproven: PID reuse at pid_max 32768; a private PID namespace avoided it). Where: rattle/bootstrap.sh (upstream); scripts/build.xsh; docs/release.md.",
+  "recommendation": "Make scripts/build.xsh run the bootstrap as resumable stages with verified stage outputs kept between runs, require the GNU tools it needs explicitly, and run stage 2 in a private PID namespace; then measure whether stage 0–1 can reuse the previous release's stage-1 compiler.",
+  "scope": [
+    "rattle/bootstrap.sh",
+    "scripts/build.xsh",
+    "docs/release.md"
+  ]
+}

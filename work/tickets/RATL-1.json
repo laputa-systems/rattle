@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/rattle",
+    "id": "RATL-1"
+  },
+  "title": "The released toolchain links rustup's GCC-built musl objects and waives the fleet static check",
+  "priority": "P2",
+  "state": "open",
+  "problem": "rattle-x86_64-unknown-linux-musl is static (no PT_INTERP, no DT_NEEDED) but its musl libc.a and crt1.o come from the rustup toolchain, built with GCC 9.4.0. Stuff's verify-static-elf rejects that, and build.xsh accepts exactly that one failure and records it as a receipt caveat. The fleet rule requires pinned musl link provenance, so the archive is not a compliant owned Linux deliverable. Where: scripts/build.xsh:155-163 (static check and GCC caveat); docs/release.md; release-89219c7a3c973fe91df6983f9f4420112890830e receipt.",
+  "recommendation": "Link the bootstrap's final compiler against the fleet musl (docker/musl image or buildlib's pinned musl sysroot), rebuild the prerelease, and delete the GCC-caveat acceptance from build.xsh so the static check passes unmodified.",
+  "scope": [
+    "scripts/build.xsh",
+    "docs/release.md"
+  ]
+}
